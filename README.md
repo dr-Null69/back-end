@@ -1,62 +1,32 @@
-Лабораторна робота №5 — Асинхронна обробка
+Лабораторна робота №8 — Message brokers (RabbitMQ)
 
-1. Пул потоків і обробка помилок void @Async
-   - AsyncConfig — обмежує ресурси через ThreadPoolTaskExecutor (animalTaskExecutor: core=2, max=4, queue=10, префікс animal-async-, AbortPolicy) для контролю навантаження.
-   - AnimalAsyncExceptionHandler — логує та фіксує помилки з void @Async.
+1. Брокер повідомлень і Docker Compose (docker-compose.yml)
+   - Додано сервіс rabbitmq (rabbitmq:3-management-alpine, порти 5672 і 15672, healthcheck rabbitmq-diagnostics -q ping, том rabbitmq_data).
+   - Додано сервіси animal-catalog-service (порт 8080) та animal-dossier-service (порт 8082) із конфігурацією брокера через змінні середовища RABBITMQ_HOST=rabbitmq та RABBITMQ_PORT=5672.
+   - У application.yml обох сервісів задано адресу за замовчуванням для запуску з IDE: host=${RABBITMQ_HOST:localhost}, port=${RABBITMQ_PORT:5672}.
 
-2. 3 асинхронні операції (AnimalAsyncOperationsService)
-   - sendKeeperNotification (void, fire-and-forget) — неблокуюче сповіщення доглядачів.
-   - fetchVeterinaryStatus (CompletableFuture) — повільний запит до ветеринарного сервісу.
-   - fetchHabitatReport (CompletableFuture) — повільна генерація звіту по середовищу.
+2. Спільний контракт подій (common)
+   - AnimalEventType — три бізнес-події: ANIMAL_CREATED, ANIMAL_UPDATED, ANIMAL_DELETED.
+   - AnimalEventDto — спільний record (eventId, eventType, animalId, name, species, age, habitat, occurredAt) для JSON-серіалізації без залежностей між класами сервісів.
 
-3. Оркестрація, стійкість і API
-   - AnimalDossierService — запускає обидва CompletableFuture паралельно, страхує їх через exceptionally/handle (fallback), об'єднує через thenCombine і обмежує очікування тайм-аутом (AsyncTimeoutException).
-   - AnimalAsyncController — POST /api/animals/{id}/notify (202 Accepted) і GET /api/animals/{id}/dossier.
-   - AsyncExceptionHandler — перетворює TaskRejectedException на HTTP 503 («спробуйте пізніше») та AsyncTimeoutException на HTTP 504 замість 500.
+3. Сервіс-публікатор (animal-catalog-service)
+   - RabbitProducerConfig — durable TopicExchange (anml.events.exchange, autoDelete=false), routing keys (animal.created, animal.updated, animal.deleted) та JacksonJsonMessageConverter.
+   - AnimalService — публікує AnimalEventDto через ApplicationEventPublisher у межах транзакцій create, update, delete.
+   - AnimalEventPublisher — обробляє події через @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT) і надсилає повідомлення в RabbitMQ з MessageDeliveryMode.PERSISTENT лише після успішного коміту (при помилці чи rollback події не публікуються).
 
-4. Тести
-   - AnimalAsyncProcessingTest — перевіряє fire-and-forget, пул і префікс animal-async-, паралельне виконання, fallback, AsyncUncaughtExceptionHandler і тайм-аут.
-   - AnimalAsyncRejectionWebMvcTest — на малому пулі (1/1/1) перевіряє TaskRejectedException → HTTP 503 та 202 Accepted.
+4. Сервіс-споживач (animal-dossier-service)
+   - RabbitConsumerConfig — durable TopicExchange (anml.events.exchange), durable Queue (anml.dossier.events.queue), Binding із шаблоном animal.# та JacksonJsonMessageConverter.
+   - AnimalEventConsumer — отримує повідомлення через @RabbitListener(queues = "anml.dossier.events.queue") без прямих HTTP-викликів до animal-catalog-service.
+   - AnimalEventLogService — ідемпотентна обробка за унікальним eventId (дублікати ігноруються без зміни стану), журнал подій та підсумки статусів тварин (ACTIVE / UPDATED / ARCHIVED).
+   - AnimalEventController — REST-ендпоінти GET /api/events та GET /api/events/animals/{animalId} для перегляду результатів обробки.
 
+5. Тести та перевірка
+   - AnimalEventPublishingTest (animal-catalog-service) — перевіряє публікацію 3 подій лише після коміту (AFTER_COMMIT), MessageDeliveryMode.PERSISTENT, відсутність публікації при rollback/помилках, durable exchange та ${RABBITMQ_HOST:localhost}.
+   - AnimalEventConsumerIdempotencyTest та AnimalEventControllerWebMvcTest (animal-dossier-service) — перевіряють ідемпотентність повторних eventId, durable exchange/queue/binding, JSON round-trip, ${RABBITMQ_HOST:localhost} та роботу GET /api/events і GET /api/events/animals/{animalId} без AnimalCatalogClient.
+   - mvnw verify збирає всі модулі та виконує 71 тест (58 у animal-catalog-service + 13 у animal-dossier-service), а mvnw dependency:tree підтверджує відсутність перехресних залежностей між сервісами.
 
-Лабораторна робота №6 — Quartz Scheduler
-
-1. Зберігання розкладу в PostgreSQL через Liquibase
-   - pom.xml — додано spring-boot-starter-quartz (Quartz 2.5.2).
-   - 002-create-quartz-tables.sql + db.changelog-master.yaml — створення всіх 11 таблиць QRTZ_* через Liquibase.
-   - application.yml — налаштовано JDBC JobStore (PostgreSQLDelegate) та initialize-schema: never.
-
-2. Конфігурація завдань і тригерів (QuartzConfig)
-   - Оголошено 2 JobDetail (з дефолтним JobDataMap) і 3 CronTrigger в одному @Configuration з явними name, group і прив'язкою через JobKey.
-   - AnimalInventoryReportJob має 2 тригери (щоденний і щотижневий, який перевизначає reportType та minAge); AnimalDataCleanupJob має нічний тригер (перевизначає maxRecords).
-   - Для кожного тригера задано явну misfire instruction (FireAndProceed / DoNothing) і часовий пояс Europe/Kyiv.
-
-3. «Легкі» Jobs та ідемпотентний сервіс
-   - AnimalMaintenanceService — транзакційна (@Transactional) та ідемпотентна логіка: generateInventoryReport і cleanupAnimalRecords (повторний запуск нічого не змінює).
-   - AnimalInventoryReportJob — читає JobDataMap (явна помилка при відсутньому reportType), викликає сервіс і робить обмежені повтори при збої (MAX_RETRIES=2, без нескінченного циклу).
-   - AnimalDataCleanupJob — позначений @DisallowConcurrentExecution, викликає сервіс і при збої логує помилку без негайного повтору.
-
-4. Тести
-   - QuartzConfigurationAndLiquibaseTest — перевіряє JobDetail/Trigger, JobKey, пріоритет JobDataMap тригера, misfire instruction, TimeZone і Liquibase QRTZ_* + initialize-schema: never.
-   - QuartzJobsTest — перевіряє делегування в сервіс і @Transactional, помилкові/відсутні ключі JobDataMap, @DisallowConcurrentExecution і обробку збоїв.
-   - AnimalMaintenanceServiceIdempotencyTest — перевіряє ідемпотентність обох методів сервісу.
-
-
-Лабораторна робота — Multi-module Maven
-
-1. Кореневий POM (pom.xml)
-   - Задано packaging=pom та секцію modules: common, animal-catalog-service, animal-dossier-service.
-   - Спільну для всіх модулів залежність spring-boot-starter-test винесено в кореневий dependencies і прибрано з дочірніх модулів.
-   - Кожен дочірній модуль посилається на кореневий POM через parent (com.example:anml).
-
-2. Модуль common
-   - Містить лише спільні DTO (AnimalDto, AnimalDossierDto, HabitatReportDto, VeterinaryCheckDto) і валідацію (ValidAnimalProfile, AnimalProfileValidator), без main-класу та без spring-boot-maven-plugin.
-
-3. Незалежні сервіси
-   - animal-catalog-service (порт 8080) — AnimalCatalogApplication, власний application.yml, spring-boot-maven-plugin, Dockerfile, основний функціонал (CRUD, Security, AOP, Quartz, Liquibase) і 55 тестів.
-   - animal-dossier-service (порт 8082) — AnimalDossierApplication, власний application.yml, spring-boot-maven-plugin, Dockerfile, асинхронна обробка досьє/сповіщень, HTTP-клієнт AnimalCatalogClient (RestClient) замість прямої залежності на AnimalService і 9 тестів.
-
-4. Перевірка
-   - mvn verify з кореня успішно збирає всі 3 модулі, запускає 64 тести (55 + 9) і формує окремі Spring Boot JAR для кожного сервісу.
-   - mvn dependency:tree підтверджує відсутність залежностей між сервісами (спільним є лише модуль common).
+6. Перевірка в Docker Compose
+   - Зібрати JAR перед підняттям контейнерів: ./mvnw.cmd package -DskipTests (або ./mvnw.cmd verify).
+   - Запустити стек: docker compose up --build -d (RabbitMQ Management UI: http://localhost:15672, guest/guest).
+   - Сценарій із зупиненим споживачем: після першого запуску зупинити docker compose stop animal-dossier-service, виконати дві бізнес-дії у animal-catalog-service (POST/PUT/DELETE /api/animals з авторизацією Keycloak), переконатися в успішних відповідях і повідомленнях у черзі anml.dossier.events.queue, запустити docker compose start animal-dossier-service та перевірити результат через GET http://localhost:8082/api/events.
 
