@@ -41,12 +41,15 @@ services:
     container_name: anml-catalog-service
     ports:
       - "8080:8080"
+      - "9090:9090"
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/anml_db
       SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_KEYCLOAK_ISSUER_URI: http://keycloak:8080/realms/animal-realm
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: http://keycloak:8080/realms/animal-realm
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: 5672
+      GRPC_SERVER_ENABLED: "true"
+      GRPC_SERVER_PORT: 9090
     depends_on:
       postgres:
         condition: service_started
@@ -59,7 +62,10 @@ services:
     ports:
       - "8082:8082"
     environment:
-      APP_CATALOG_BASE_URL: http://animal-catalog-service:8080
+      CATALOG_TRANSPORT: ${CATALOG_TRANSPORT:-http}
+      CATALOG_HTTP_BASE_URL: http://animal-catalog-service:8080
+      CATALOG_GRPC_HOST: animal-catalog-service
+      CATALOG_GRPC_PORT: 9090
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: 5672
     depends_on:

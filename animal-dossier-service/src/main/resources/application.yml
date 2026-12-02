@@ -12,7 +12,15 @@ spring:
 
 app:
   catalog:
-    base-url: http://localhost:8080
+    transport: ${CATALOG_TRANSPORT:http}
+    http:
+      base-url: ${CATALOG_HTTP_BASE_URL:http://localhost:8080}
+      connect-timeout: ${CATALOG_HTTP_CONNECT_TIMEOUT:2s}
+      read-timeout: ${CATALOG_HTTP_READ_TIMEOUT:3s}
+    grpc:
+      host: ${CATALOG_GRPC_HOST:localhost}
+      port: ${CATALOG_GRPC_PORT:9090}
+      deadline: ${CATALOG_GRPC_DEADLINE:3s}
   async:
     core-pool-size: 2
     max-pool-size: 4

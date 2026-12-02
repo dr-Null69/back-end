@@ -32,7 +32,7 @@ public class SecurityConfig {
         http
                 .csrf(csrf -> csrf.ignoringRequestMatchers("/api/**", "/logout"))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/me").permitAll()
+                        .requestMatchers("/api/me", "/api/internal/catalog/**").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )

@@ -1,11 +1,11 @@
 package com.example.anml.service;
 
-import com.example.anml.client.AnimalCatalogClient;
 import com.example.anml.dto.AnimalDossierDto;
 import com.example.anml.dto.AnimalDto;
 import com.example.anml.dto.HabitatReportDto;
 import com.example.anml.dto.VeterinaryCheckDto;
 import com.example.anml.exception.AsyncTimeoutException;
+import com.example.anml.port.AnimalProfileLookup;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -23,15 +23,15 @@ public class AnimalDossierService {
 
     private static final Logger log = LoggerFactory.getLogger(AnimalDossierService.class);
 
-    private final AnimalCatalogClient animalCatalogClient;
+    private final AnimalProfileLookup animalProfileLookup;
     private final AnimalAsyncOperationsService asyncOperationsService;
     private final long defaultTimeoutMs;
 
     public AnimalDossierService(
-            AnimalCatalogClient animalCatalogClient,
+            AnimalProfileLookup animalProfileLookup,
             AnimalAsyncOperationsService asyncOperationsService,
             @Value("${app.async.future-timeout-ms:3000}") long defaultTimeoutMs) {
-        this.animalCatalogClient = animalCatalogClient;
+        this.animalProfileLookup = animalProfileLookup;
         this.asyncOperationsService = asyncOperationsService;
         this.defaultTimeoutMs = defaultTimeoutMs;
     }
@@ -49,7 +49,7 @@ public class AnimalDossierService {
                                               long delayMs,
                                               boolean simulateFailure,
                                               CountDownLatch completionLatch) {
-        AnimalDto animal = animalCatalogClient.findById(animalId);
+        AnimalDto animal = animalProfileLookup.findById(animalId);
         asyncOperationsService.sendKeeperNotification(animal, delayMs, simulateFailure, completionLatch);
         return animal;
     }
@@ -65,7 +65,7 @@ public class AnimalDossierService {
                                                boolean simulateVetFailure,
                                                boolean simulateHabitatFailure,
                                                long timeoutMs) {
-        AnimalDto animal = animalCatalogClient.findById(animalId);
+        AnimalDto animal = animalProfileLookup.findById(animalId);
 
         CompletableFuture<VeterinaryCheckDto> vetFuture = asyncOperationsService
                 .fetchVeterinaryStatus(animal.id(), vetDelayMs, simulateVetFailure)

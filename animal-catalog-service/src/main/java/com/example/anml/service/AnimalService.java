@@ -1,6 +1,7 @@
 package com.example.anml.service;
 
 import com.example.anml.dto.AnimalDto;
+import com.example.anml.dto.SpeciesSummaryDto;
 import com.example.anml.entity.Animal;
 import com.example.anml.event.AnimalEventDto;
 import com.example.anml.event.AnimalEventType;
@@ -19,7 +20,9 @@ import com.example.anml.aop.RetryOnFailure;
 
 import java.time.Instant;
 import java.util.Collections;
+import java.util.IntSummaryStatistics;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 @Service
@@ -63,6 +66,60 @@ public class AnimalService {
     @Transactional(readOnly = true)
     public AnimalDto findByIdViaSelfInvocation(Long id) {
         return this.findById(id);
+    }
+
+    @Transactional(readOnly = true)
+    public List<AnimalDto> findByHabitat(String habitat) {
+        if (habitat == null || habitat.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Середовище проживання не може бути порожнім");
+        }
+        List<Animal> animals = animalRepository.findByHabitatIgnoreCase(habitat.trim());
+        if (animals == null || animals.isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Тварин у середовищі '" + habitat.trim() + "' не знайдено"
+            );
+        }
+        return animals.stream()
+                .map(animalMapper::toDto)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public SpeciesSummaryDto getSpeciesSummary(String species) {
+        if (species == null || species.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Вид тварини не може бути порожнім");
+        }
+        String normalizedSpecies = species.trim();
+        List<Animal> animals = animalRepository.findBySpeciesIgnoreCase(normalizedSpecies);
+        if (animals == null || animals.isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Тварин виду '" + normalizedSpecies + "' не знайдено"
+            );
+        }
+        IntSummaryStatistics ageStats = animals.stream()
+                .map(Animal::getAge)
+                .filter(Objects::nonNull)
+                .mapToInt(Integer::intValue)
+                .summaryStatistics();
+        List<String> habitats = animals.stream()
+                .map(Animal::getHabitat)
+                .filter(h -> h != null && !h.isBlank())
+                .distinct()
+                .sorted()
+                .toList();
+        String canonicalSpecies = animals.get(0).getSpecies() != null
+                ? animals.get(0).getSpecies()
+                : normalizedSpecies;
+        return new SpeciesSummaryDto(
+                canonicalSpecies,
+                animals.size(),
+                ageStats.getCount() > 0 ? ageStats.getAverage() : 0.0,
+                ageStats.getCount() > 0 ? ageStats.getMin() : 0,
+                ageStats.getCount() > 0 ? ageStats.getMax() : 0,
+                habitats
+        );
     }
 
     public AnimalDto create(AnimalDto dto) {

@@ -1,10 +1,10 @@
 package com.example.anml.async;
 
-import com.example.anml.client.AnimalCatalogClient;
 import com.example.anml.config.AnimalAsyncExceptionHandler;
 import com.example.anml.config.AsyncConfig;
 import com.example.anml.controller.AnimalAsyncController;
 import com.example.anml.dto.AnimalDto;
+import com.example.anml.port.AnimalProfileLookup;
 import com.example.anml.service.AnimalAsyncOperationsService;
 import com.example.anml.service.AnimalDossierService;
 import org.junit.jupiter.api.BeforeEach;
@@ -57,11 +57,11 @@ class AnimalAsyncRejectionWebMvcTest {
     private AnimalDossierService animalDossierService;
 
     @MockitoBean
-    private AnimalCatalogClient animalCatalogClient;
+    private AnimalProfileLookup animalProfileLookup;
 
     @BeforeEach
     void setUp() throws InterruptedException {
-        when(animalCatalogClient.findById(1L))
+        when(animalProfileLookup.findById(1L))
                 .thenReturn(new AnimalDto(1L, "Сімба", "Лев африканський", 5, "Савана"));
         waitUntilExecutorIdle();
     }

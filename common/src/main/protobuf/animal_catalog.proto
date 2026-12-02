@@ -1,0 +1,46 @@
+syntax = "proto3";
+
+package com.example.anml.grpc;
+
+option java_multiple_files = true;
+option java_package = "com.example.anml.grpc.proto";
+option java_outer_classname = "AnimalCatalogProto";
+
+service AnimalCatalogGrpcService {
+  rpc GetAnimalById (AnimalIdRequest) returns (AnimalResponse);
+  rpc GetAnimalsByHabitat (HabitatRequest) returns (HabitatAnimalsResponse);
+  rpc GetSpeciesSummary (SpeciesRequest) returns (SpeciesSummaryResponse);
+}
+
+message AnimalIdRequest {
+  int64 id = 1;
+}
+
+message AnimalResponse {
+  int64 id = 1;
+  string name = 2;
+  string species = 3;
+  int32 age = 4;
+  string habitat = 5;
+}
+
+message HabitatRequest {
+  string habitat = 1;
+}
+
+message HabitatAnimalsResponse {
+  repeated AnimalResponse animals = 1;
+}
+
+message SpeciesRequest {
+  string species = 1;
+}
+
+message SpeciesSummaryResponse {
+  string species = 1;
+  int64 total_count = 2;
+  double average_age = 3;
+  int32 min_age = 4;
+  int32 max_age = 5;
+  repeated string habitats = 6;
+}

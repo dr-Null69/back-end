@@ -1,11 +1,11 @@
 package com.example.anml.async;
 
-import com.example.anml.client.AnimalCatalogClient;
 import com.example.anml.config.AnimalAsyncExceptionHandler;
 import com.example.anml.config.AsyncConfig;
 import com.example.anml.dto.AnimalDossierDto;
 import com.example.anml.dto.AnimalDto;
 import com.example.anml.exception.AsyncTimeoutException;
+import com.example.anml.port.AnimalProfileLookup;
 import com.example.anml.service.AnimalAsyncOperationsService;
 import com.example.anml.service.AnimalDossierService;
 import org.junit.jupiter.api.BeforeEach;
@@ -63,7 +63,7 @@ class AnimalAsyncProcessingTest {
     private AnimalDossierService animalDossierService;
 
     @MockitoBean
-    private AnimalCatalogClient animalCatalogClient;
+    private AnimalProfileLookup animalProfileLookup;
 
     private final AnimalDto sampleLion = new AnimalDto(1L, "Сімба", "Лев африканський", 5, "Савана");
 
@@ -71,7 +71,7 @@ class AnimalAsyncProcessingTest {
     void setUp() {
         asyncExceptionHandler.clearRecordedErrors();
         asyncOperationsService.clearSentNotifications();
-        when(animalCatalogClient.findById(1L)).thenReturn(sampleLion);
+        when(animalProfileLookup.findById(1L)).thenReturn(sampleLion);
     }
 
     @Test
