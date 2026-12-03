@@ -4,6 +4,9 @@ import com.example.anml.client.CatalogGateway;
 import com.example.anml.client.grpc.GrpcCatalogAdapter;
 import com.example.anml.client.http.AnimalCatalogHttpClient;
 import com.example.anml.client.http.HttpCatalogAdapter;
+import com.example.anml.client.resilience.ResilientAnimalProfileLookup;
+import com.example.anml.client.resilience.ResilientHabitatAnimalsLookup;
+import com.example.anml.client.resilience.ResilientSpeciesSummaryLookup;
 import com.example.anml.port.AnimalProfileLookup;
 import com.example.anml.port.HabitatAnimalsLookup;
 import com.example.anml.port.SpeciesSummaryLookup;
@@ -52,20 +55,17 @@ public class CatalogClientConfig {
 
     @Bean
     public AnimalProfileLookup animalProfileLookup(CatalogAdapterHolder holder) {
-        CatalogGateway gateway = holder.gateway();
-        return gateway::findById;
+        return new ResilientAnimalProfileLookup(holder.gateway());
     }
 
     @Bean
     public HabitatAnimalsLookup habitatAnimalsLookup(CatalogAdapterHolder holder) {
-        CatalogGateway gateway = holder.gateway();
-        return gateway::findByHabitat;
+        return new ResilientHabitatAnimalsLookup(holder.gateway());
     }
 
     @Bean
     public SpeciesSummaryLookup speciesSummaryLookup(CatalogAdapterHolder holder) {
-        CatalogGateway gateway = holder.gateway();
-        return gateway::getSpeciesSummary;
+        return new ResilientSpeciesSummaryLookup(holder.gateway());
     }
 
     public CatalogGateway createGateway(CatalogClientProperties properties) {

@@ -3,3 +3,5 @@ databaseChangeLog:
       file: db/changelog/001-create-animals-table.sql
   - include:
       file: db/changelog/002-create-quartz-tables.sql
+  - include:
+      file: db/changelog/003-create-shedlock-table.sql

@@ -30,7 +30,7 @@ class HttpCatalogAdapterTest {
 
     @BeforeEach
     void setUp() throws IOException {
-        server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         port = server.getAddress().getPort();
 
         server.createContext("/api/internal/catalog/animals/1", exchange ->
@@ -59,7 +59,7 @@ class HttpCatalogAdapterTest {
 
         server.createContext("/api/internal/catalog/animals/999", exchange -> {
             try {
-                Thread.sleep(500);
+                Thread.sleep(800);
             } catch (InterruptedException ignored) {
                 Thread.currentThread().interrupt();
             }
@@ -69,7 +69,7 @@ class HttpCatalogAdapterTest {
         });
 
         server.start();
-        gateway = createGateway(port, Duration.ofMillis(150));
+        gateway = createGateway(port, Duration.ofMillis(250));
     }
 
     @AfterEach
@@ -110,7 +110,7 @@ class HttpCatalogAdapterTest {
         CatalogClientProperties properties = new CatalogClientProperties(
                 "http",
                 new CatalogClientProperties.HttpProperties(
-                        "http://localhost:" + targetPort,
+                        "http://127.0.0.1:" + targetPort,
                         Duration.ofSeconds(1),
                         readTimeout
                 ),

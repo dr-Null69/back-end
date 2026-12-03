@@ -65,3 +65,7 @@ app:
     server:
       enabled: ${GRPC_SERVER_ENABLED:false}
       port: ${GRPC_SERVER_PORT:9090}
+  scheduler:
+    audit-interval-ms: ${AUDIT_INTERVAL_MS:10000}
+    audit-lock-at-most-for: PT30S
+    audit-lock-at-least-for: PT5S

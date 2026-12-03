@@ -3,6 +3,7 @@ package com.example.anml.client;
 import com.example.anml.controller.CatalogLookupController;
 import com.example.anml.dto.AnimalDto;
 import com.example.anml.dto.SpeciesSummaryDto;
+import com.example.anml.exception.CatalogCallRejectedException;
 import com.example.anml.exception.CatalogClientExceptionHandler;
 import com.example.anml.exception.CatalogResourceNotFoundException;
 import com.example.anml.exception.CatalogServiceUnavailableException;
@@ -70,6 +71,8 @@ class CatalogLookupControllerWebMvcTest {
                 .thenThrow(new CatalogResourceNotFoundException("Тварину з id=404 не знайдено"));
         when(habitatAnimalsLookup.findByHabitat("Savanna"))
                 .thenThrow(new CatalogServiceUnavailableException("Сервіс каталогу недоступний"));
+        when(speciesSummaryLookup.getSpeciesSummary("Lion"))
+                .thenThrow(new CatalogCallRejectedException("Circuit breaker 'catalog' is OPEN for species=Lion"));
 
         mockMvc.perform(get("/api/catalog-lookup/animals/404"))
                 .andExpect(status().isNotFound())
@@ -80,5 +83,11 @@ class CatalogLookupControllerWebMvcTest {
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.status").value(503))
                 .andExpect(jsonPath("$.error").value("Service Unavailable"));
+
+        mockMvc.perform(get("/api/catalog-lookup/species/Lion/summary"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.status").value(503))
+                .andExpect(jsonPath("$.error").value("Call Rejected"))
+                .andExpect(jsonPath("$.message").value("Circuit breaker 'catalog' is OPEN for species=Lion"));
     }
 }

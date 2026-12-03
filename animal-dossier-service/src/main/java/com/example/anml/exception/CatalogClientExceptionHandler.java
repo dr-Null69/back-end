@@ -35,4 +35,15 @@ public class CatalogClientExceptionHandler {
                 "message", ex.getMessage()
         );
     }
+
+    @ExceptionHandler(CatalogCallRejectedException.class)
+    @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
+    public Map<String, Object> handleRejected(CatalogCallRejectedException ex) {
+        log.warn("Виклик до сервісу каталогу відхилено механізмом стійкості: {}", ex.getMessage());
+        return Map.of(
+                "status", HttpStatus.SERVICE_UNAVAILABLE.value(),
+                "error", "Call Rejected",
+                "message", ex.getMessage()
+        );
+    }
 }

@@ -27,3 +27,40 @@ app:
     queue-capacity: 10
     simulated-delay-ms: 800
     future-timeout-ms: 3000
+
+resilience4j:
+  retry:
+    retry-aspect-order: 2
+    instances:
+      catalog:
+        max-attempts: 3
+        wait-duration: 500ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+        retry-exceptions:
+          - com.example.anml.exception.CatalogServiceUnavailableException
+        ignore-exceptions:
+          - com.example.anml.exception.CatalogResourceNotFoundException
+          - com.example.anml.exception.CatalogCallRejectedException
+  circuitbreaker:
+    circuit-breaker-aspect-order: 1
+    instances:
+      catalog:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 6
+        minimum-number-of-calls: 6
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 2
+        automatic-transition-from-open-to-half-open-enabled: true
+        record-exceptions:
+          - com.example.anml.exception.CatalogServiceUnavailableException
+        ignore-exceptions:
+          - com.example.anml.exception.CatalogResourceNotFoundException
+          - com.example.anml.exception.CatalogCallRejectedException
+  bulkhead:
+    bulkhead-aspect-order: 3
+    instances:
+      catalog:
+        max-concurrent-calls: 2
+        max-wait-duration: 0ms
