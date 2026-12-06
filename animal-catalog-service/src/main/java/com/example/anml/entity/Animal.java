@@ -1,10 +1,13 @@
 package com.example.anml.entity;
 
 import jakarta.persistence.*;
+import org.hibernate.envers.Audited;
+import org.hibernate.envers.NotAudited;
 
 @Entity
+@Audited
 @Table(name = "animals")
-public class Animal {
+public class Animal extends AuditableEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -21,6 +24,10 @@ public class Animal {
 
     @Column(nullable = false, length = 150)
     private String habitat;
+
+    @NotAudited
+    @Column(name = "internal_notes", length = 500)
+    private String internalNotes;
 
     public Animal() {
     }
@@ -71,5 +78,13 @@ public class Animal {
 
     public void setHabitat(String habitat) {
         this.habitat = habitat;
+    }
+
+    public String getInternalNotes() {
+        return internalNotes;
+    }
+
+    public void setInternalNotes(String internalNotes) {
+        this.internalNotes = internalNotes;
     }
 }
