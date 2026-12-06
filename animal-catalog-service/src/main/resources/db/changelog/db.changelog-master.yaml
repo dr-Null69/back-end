@@ -5,3 +5,9 @@ databaseChangeLog:
       file: db/changelog/002-create-quartz-tables.sql
   - include:
       file: db/changelog/003-create-shedlock-table.sql
+  - include:
+      file: db/changelog/004-add-auditing-and-entities.sql
+  - include:
+      file: db/changelog/005-create-envers-tables.sql
+  - include:
+      file: db/changelog/006-create-spring-batch-tables.sql
